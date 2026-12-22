@@ -67,7 +67,7 @@ files. R11 is `0x060F8000` in this code.
   which holds `9999 9999` on the disc. In two states (`f00009769`,
   `f00009975`), with Gouki's file loaded at `0x060B0000`, that long holds the address of
   the Gouki file's spark routine (`0x060BC3A0`), so this is most likely her copy of his super (SUPPORTED).
-- **Gouki's is the Shun Goku Satsu** (SUPPORTED, not seen): it is the only
+- **Gouki's is the Shun Goku Satsu** (CONFIRMED, "In the game" below): it is the only
   type 0 start in his file, it is held far longer than any other, and the
   player reports that the two patches together remove that move's white; only
   the second one acts on type 0.
