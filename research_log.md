@@ -3582,5 +3582,20 @@ them present, the user answered (verbatim): "Yes, set it up".
 - **Failed tries:** key presses while the emulator is halted do not reach the
   game; real-time presses land only sometimes, so the script saves the first
   success and replays it.
-- **Left:** Rogue's move, an ending's flash, the row with COMBO GAUGE.
-  `OPT-001` stays `IN_PROGRESS`.
+- **Left then:** Rogue's move, an ending's flash, the row with COMBO GAUGE.
+
+Asked whether to run those three in the emulator, the user answered
+(verbatim): "Yes, run them".
+
+- **COMBO GAUGE row:** passes; each of the three added rows changes its own
+  byte only.
+- **Rogue's copy:** keeps its white with OFF, the same frames as Gouki's. Her
+  state was written, not played; a held opponent's state had to be written
+  near the move's end, since one written at its start ran out.
+- **An ending:** the flash is in Cammy's only. Hidden with OFF, 8 flashes with
+  ON.
+- **Failed tries:** two arcade runs ended in Juggernaut's ending, which has no
+  flash; writing another slot as the ending began crashed the game.
+- No build script changed, so no regression was run.
+- `OPT-001` stays `IN_PROGRESS` for the shared starts not tied to a screen and
+  ON compared on screen with `name_toggle_v4`.

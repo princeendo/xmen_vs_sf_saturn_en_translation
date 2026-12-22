@@ -535,9 +535,9 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
   (`research_log.md`).
 - **2026-12-22** (`SESSION-0110`, `EXP-0075`): the WHITE FLASH option built
   and checked offline, then played (`OPT-001`, reference `flash_switch_v4`):
-  OFF keeps the Shun Goku Satsu's white (D-064).
-- **Next:** `OPT-001`'s last in-game checks (Rogue's move, an ending, the row
-  with COMBO GAUGE). No other task is open.
+  OFF keeps the Shun Goku Satsu's white and Rogue's (D-064).
+- **Next:** `OPT-001`'s last two points (the shared starts not seen, and ON
+  against `name_toggle_v4` on screen). No other task is open.
 
 ## Milestones
 
@@ -3545,10 +3545,11 @@ as Akuma's Shun Goku Satsu.
   have the option. The opening sequence (`XVSOPEN.PCA`) is a
   separate program, outside it.
 - **Seen in the game 2026-12-22** (`EXP-0075`, D-064): the row and exit line,
-  the save and load, hits, the main menu and a win quote with OFF, and the
-  Shun Goku Satsu with OFF and ON, also as the finishing blow. **Left:**
-  Rogue's move, an ending's flash, the row with COMBO GAUGE shown, and the
-  remaining type 0 starts tied to their screens.
+  also with COMBO GAUGE shown; the save and load; hits, the K.O., the main
+  menu, a win quote and Cammy's ending with OFF; the Shun Goku Satsu and
+  Rogue's copy with OFF and ON, also as the finishing blow. **Left:** the
+  shared type 0 starts not tied to a screen, and an on-screen comparison of ON
+  with `name_toggle_v4` (so far compared by running the code).
 
 ## Later Milestones (outline only)
 

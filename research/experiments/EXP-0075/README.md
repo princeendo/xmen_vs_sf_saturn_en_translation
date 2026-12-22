@@ -1,10 +1,11 @@
 # EXP-0075 (Options): The White Flashes, and a Row That Turns Them Off
 
 Task: OPT-001
-Status: IN_PROGRESS (built, checked offline and played 2026-12-22; Rogue's
-move, an ending's flash and the row beside COMBO GAUGE not seen yet)
-Confidence: CONFIRMED for the Shun Goku Satsu keeping its white with OFF, the
-win quote's flash, the saved setting and what type 2 is (seen in the game);
+Status: IN_PROGRESS (built, checked offline and seen in the game 2026-12-22;
+some shared starts not tied to a screen yet)
+Confidence: CONFIRMED for the Shun Goku Satsu and Rogue's copy keeping their
+white with OFF, the win quote's and Cammy's ending's flashes, the saved
+setting and what type 2 is (seen in the game);
 SUPPORTED for the rest of the engine's map
 
 ## Observation
@@ -66,7 +67,8 @@ files. R11 is `0x060F8000` in this code.
   call that only Gouki's makes at the end (`0x8F86`), and its spark call,
   which holds `9999 9999` on the disc. In two states (`f00009769`,
   `f00009975`), with Gouki's file loaded at `0x060B0000`, that long holds the address of
-  the Gouki file's spark routine (`0x060BC3A0`), so this is most likely her copy of his super (SUPPORTED).
+  the Gouki file's spark routine (`0x060BC3A0`), so this is most likely her copy of his super (SUPPORTED); its white was seen
+  in the game (below).
 - **Gouki's is the Shun Goku Satsu** (CONFIRMED, "In the game" below): it is the only
   type 0 start in his file, it is held far longer than any other, and the
   player reports that the two patches together remove that move's white; only
@@ -269,15 +271,48 @@ the opponents' vitality at 0): the win quote screen starts one shared flash,
 white for 3-4 frames with ON and hidden (type 2 in its place) with OFF; the
 next fight's "FIGHT!" starts type 2 in both.
 
-**Not observed yet:** Rogue's move with OFF, an ending's flash, the row with
-COMBO GAUGE shown, and the hit and menu flashes with ON compared on screen
-with `name_toggle_v4`.
+**Rogue's copy** (`in_game.py rogue`): Rogue, brought in from the CPU team
+against Gouki, put into her super 8 (`MC03.SHP` decoded `0xBD72`, chosen by the
+byte at +`0xD4`) by writing her state words. Near the end the opponent gets the
+state a held one has in Gouki's own move, so her code deals its damage. White
+from her start (type 0, her file's) to 61 with OFF and with ON; as the
+finishing blow to 59 with both, when the K.O. flash starts, and the strobe
+follows with ON only: the same frames as Gouki's. The screenshots show the
+full white with OFF.
+
+**An ending** (`in_game.py ending`): `MCED.SHP`'s one type 0 start is in the
+sixth step of the third scene of slot 17, Cammy (scene table `0x060D2C90`, by
+the slot at `0x060F511A`; the scene's steps `0x060D4070`). An arcade run with
+her as first pick, on this image, reached her ending after 12,690 frames. At
+"Finally Cammy has built some good memories." (frame 2347 of it) the game
+starts 8 flashes, 6 frames apart: with ON each is white for 4 frames, with OFF
+all 8 become type 2 and nothing shows. The replay was run from the state that
+run saved, after a first try stepped too slowly. Juggernaut's ending, played
+through to the game over screen with both settings, starts no flash.
+
+**The row with COMBO GAUGE** (`opt_walk.py`, the flag `0x0601E36C` written):
+twelve rows, WHITE FLASH on line 25 and COMBO GAUGE on line 27, no exit line
+(as computed). Right on each changes its own byte only: COMBO GAUGE
+`0x0601E359` to 1 (`FULL`), WHITE FLASH `0x0601E371` to 1 (`OFF`), NAMES
+`0x0601E370` to 1.
+
+**Shared starts in three arcade runs** (one ON, two OFF): only one after each
+won fight (the win quote), and type 2 at each "FIGHT!". The main menu has the
+other two seen.
+
+**Failed tries:** writing another slot to `0x060F511A` as an ending begins
+crashes the game (the wrong character's file is loaded), so those runs say
+nothing about flashes.
+
+**Not observed yet:** the screens of the shared starts not seen above, and the
+hit and menu flashes with ON compared on screen with `name_toggle_v4`.
 
 ## Conclusion
 
 The option does what was asked: OFF removes the shared flashes seen so far and
-keeps the Shun Goku Satsu's white screen, because that is started from Gouki's
-own file. `OPT-001` stays open for the cases not observed yet.
+keeps the white screens of the Shun Goku Satsu and of Rogue's copy, because
+those are started from the fighters' own files. `OPT-001` stays open for the
+points not observed yet.
 
 ## Uncertainty and Alternatives
 
@@ -291,8 +326,10 @@ own file. `OPT-001` stays open for the cases not observed yet.
   player's own patch does.
 - With OFF, a K.O. flash or a shared start during a held white turns the rest
   of it off (table above). For the Shun Goku Satsu only the K.O. flash does,
-  2 frames before the end. Rogue's copy has the same timer code but was not
-  seen.
+  2 frames before the end, and the same for Rogue's copy.
+- Rogue's move was started by writing her state, not by a player's inputs, and
+  the held opponent's state was written too. How a player gets the move was
+  not seen.
 - `MMPACK.PCA`'s packed form copies the word at `0x0604409C` to `0x060440A4`
   as it unpacks. A V-blank with OFF landing exactly between the two writes
   would leave `E000` there until the next load. Not seen; the window is a few
@@ -319,4 +356,21 @@ own file. `OPT-001` stays open for the cases not observed yet.
   local/opt001/play2/play/states/f00007184.mcs
 ./invenv.sh python research/experiments/EXP-0075/in_game.py quote local/opt001/r_q1 \
   local/opt001/r_m/move.mcs 1
+./invenv.sh python research/experiments/EXP-0075/in_game.py rogue local/opt001/r_rogue \
+  local/opt001/play2/play/states/f00007184.mcs
+# Cammy first, Wolverine second, from the main menu; then her ending
+CUE="build/regression/flash_switch_v4/image/X-Men vs. Street Fighter (Japan) (3M).cue"
+P=local/opt001/play2
+./invenv.sh python research/experiments/EXP-0068/opt_walk.py "$CUE" local/opt001/k2 \
+  wait:60 load:$P/play/states/f00003599.mcs wait:10 poke:0601E371:01 keys:d wait:30 \
+  keys:s wait:240 keys:u keys:r shot:first keys:a wait:40 keys:l shot:second2 keys:a \
+  wait:60 keys:aaa wait:600 save:start
+./invenv.sh python research/experiments/EXP-0075/in_game.py ending local/opt001/r_end \
+  local/opt001/k2/start.mcs
+# the menu with COMBO GAUGE shown, from a state inside Options
+./invenv.sh python research/experiments/EXP-0068/opt_walk.py "$CUE" local/opt001/m2 \
+  wait:60 load:$P/reload/states/f00010669.mcs wait:10 poke:0601E36C:01 poke:0601E371:00 \
+  keys:s wait:180 keys:s wait:180 shot:flag keys:dddddddddd wait:30 peek:0601E335:1 \
+  keys:d wait:30 keys:r wait:30 shot:gauge peek:0601E359:1 keys:u wait:30 keys:r wait:30 \
+  shot:flash peek:0601E370:2 keys:u wait:30 keys:r wait:30 peek:0601E370:2
 ```

@@ -1,9 +1,11 @@
-r"""EXP-0075: the Shun Goku Satsu and a win quote with WHITE FLASH OFF and ON.
+r"""EXP-0075: the held whites, a win quote and an ending with WHITE FLASH OFF and ON.
 
 Run from the repository root (each opens one silent Mednafen window):
 
     ./invenv.sh python research/experiments/EXP-0075/in_game.py move OUT STATE
     ./invenv.sh python research/experiments/EXP-0075/in_game.py quote OUT MOVE 0|1
+    ./invenv.sh python research/experiments/EXP-0075/in_game.py rogue OUT STATE
+    ./invenv.sh python research/experiments/EXP-0075/in_game.py ending OUT CAMMY
 
 STATE is a save of a fight on the `flash_switch_v4` image with Gouki in
 control (``play_check.py`` keeps them). ``move`` puts the opponent beside him
@@ -12,8 +14,15 @@ for a few seconds) until his file's type 0 start (``START``) is logged, and
 keeps the state saved just after the inputs as ``OUT/move.mcs``. It then
 replays that one state four times: OFF and ON, with the opponent surviving or
 finished. ``quote`` replays it with the opponents' vitality at 0 to the next
-fight, with the setting given (1 = OFF). Frames count from the move's start
-(``move``) or from the load (``quote``). OUT is an ignored path.
+fight, with the setting given (1 = OFF).
+
+``rogue`` takes STATE's CPU team, Chun-Li and Rogue: it knocks Chun-Li out so
+that Rogue comes in, then writes the state words that start Rogue's copy of
+the move and, near its end, those of a held opponent (copied from Gouki's own
+move), so the game's code deals the damage. ``ending`` wins every fight from
+CAMMY, a state of Cammy's first fight as the first pick, and replays her
+ending OFF and ON: only her ending has a flash. Frames count from the move's start
+(``move``, ``rogue``, ``ending``) or from the load (``quote``). OUT is an ignored path.
 """
 
 from __future__ import annotations
@@ -39,6 +48,22 @@ TYPE, ENABLE, COLOUR = 0x060F5412, 0x060F53FC, 0x060F5408
 MY_X, THEIR_X, VITALITY = 0x060F400E, 0x060F440E, (0x060F4610, 0x060F4E10)
 START = "06043EAE"  # the write in type 0's starter
 STARTS = {START: "0", "06043EC0": "2", "06043ED8": "4", "06043FAA": "20"}
+PLAYER, ROGUE = 0x060F4000, 0x060F4400  # the two active fighters' blocks
+OWN, STATES, HP = 0x53, 0x04, 0x210  # character (slot x 2), state words, vitality
+# A held opponent's bytes, by offset in the block (read during Gouki's move).
+HELD = {
+    0x04: "0002000800000008",
+    0x60: "2200",
+    0x64: "0000",
+    0x74: "000500000000",
+    0x7C: "00008040",
+    0x80: "30408000",
+    0xA0: "342a",
+    0xA4: "00",
+    0xD4: "0400",
+}
+ENDING, CAMMY = 0x060F511A, 0x11  # the ending's slot, set as it begins
+BEFORE_FLASH = 2310  # frames of her ending before the first flash (2347)
 KEYS = {"x": ("s", 22), "right": ("l", 15), "a": ("k", 14), "z": ("o", 18)}
 INPUT = ("x", "x", "right", "a", "z")
 
@@ -124,6 +149,33 @@ def land(game: subprocess.Popen[bytes], agent: Agent, state: Path, kept: Path) -
     raise SystemExit("the move never landed")
 
 
+def watch(agent: Agent, out: Path, name: str, victim: int, held: bool = False) -> None:
+    """Print each change in the flash and the victim's vitality for 90 frames."""
+    for _ in range(3000):
+        if starts(agent):
+            break
+        step(agent, 1)
+    else:
+        raise SystemExit(f"{name}: no flash started")
+    base, last = starts(agent)[0][0], None
+    print(name)
+    for i in range(90):
+        if held and i == 55:
+            for offset, value in HELD.items():
+                agent.bus_write(PLAYER + offset, bytes.fromhex(value))
+        frame = int(agent.status()["frame"]) - base
+        shown = word(agent, COLOUR) if word(agent, ENABLE) else None
+        now = (word(agent, TYPE), shown, word(agent, victim))
+        if now != last:
+            colour = "off" if shown is None else f"{shown:04X}"
+            print(f"  {frame}: type {now[0]}, {colour}, vitality {now[2]}")
+        last = now
+        if i % 6 == 0 or i < 6:
+            agent.screenshot(out / f"{name.replace(', ', '_')}_{frame:03d}.png")
+        step(agent, 1)
+    print("  starts", [(f - base, kind) for f, kind in starts(agent)], flush=True)
+
+
 def move(out: Path, state: Path) -> None:
     game, agent = start(out)
     kept, previous = (out / "move.mcs").resolve(), frontmost_pid()
@@ -141,24 +193,7 @@ def move(out: Path, state: Path) -> None:
         ):
             load(agent, kept, setting)
             agent.bus_write(VITALITY[0], vitality.to_bytes(2, "big"))
-            while not starts(agent):
-                step(agent, 2)
-            base, last = starts(agent)[0][0], None
-            print(name)
-            for i in range(90):
-                frame = int(agent.status()["frame"]) - base
-                shown = word(agent, COLOUR) if word(agent, ENABLE) else None
-                now = (word(agent, TYPE), shown, word(agent, VITALITY[0]))
-                if now != last:
-                    colour = "off" if shown is None else f"{shown:04X}"
-                    print(f"  {frame}: type {now[0]}, {colour}, vitality {now[2]}")
-                last = now
-                if i % 6 == 0:
-                    agent.screenshot(out / f"{name.replace(', ', '_')}_{frame:03d}.png")
-                step(agent, 1)
-            print(
-                "  starts", [(f - base, kind) for f, kind in starts(agent)], flush=True
-            )
+            watch(agent, out, name, VITALITY[0])
     finally:
         game.terminate()
         game.wait(20)
@@ -185,10 +220,87 @@ def quote(out: Path, state: Path, setting: int) -> None:
         game.wait(20)
 
 
+def rogue(out: Path, state: Path) -> None:
+    game, agent = start(out)
+    kept = (out / "rogue.mcs").resolve()
+    standing = bytes.fromhex("00020000")
+    try:
+        agent.bpmode("log")
+        agent.breakpoints("write", [f"{TYPE:08X}-{TYPE + 1:08X}"])
+        load(agent, state, 1)
+        for _ in range(400):
+            agent.bus_write(PLAYER + HP, b"\0\x90")
+            if agent.bus_read(ROGUE + OWN, 1) != b"\x06":
+                agent.bus_write(ROGUE + HP, b"\0\0")
+            elif agent.bus_read(ROGUE + STATES, 4) == standing:
+                break
+            step(agent, 5)
+        else:
+            raise SystemExit("Rogue never came in")
+        agent.bus_write(ROGUE + HP, b"\0\x90")
+        agent.run()
+        agent.savestate(kept)
+        agent.pause()
+        for name, setting, vitality in (
+            ("OFF, survives", 1, 0x90),
+            ("ON, survives", 0, 0x90),
+            ("OFF, finished", 1, 0x08),
+            ("ON, finished", 0, 0x08),
+        ):
+            load(agent, kept, setting)
+            beside = (word(agent, ROGUE + 0x0E) - 0x48) & 0xFFFF
+            agent.bus_write(PLAYER + 0x0E, beside.to_bytes(2, "big"))
+            agent.bus_write(PLAYER + HP, vitality.to_bytes(2, "big"))
+            # her super 8 (`0xBD72`), its first timer, and the super state
+            agent.bus_write(ROGUE + 0xD4, b"\x08")
+            agent.bus_write(ROGUE + 0x4E, b"\0\x10")
+            agent.bus_write(ROGUE + 0x85, b"\x0a")
+            agent.bus_write(ROGUE + STATES + 2, b"\0\4\0\0")
+            watch(agent, out, name, PLAYER + HP, held=True)
+    finally:
+        game.terminate()
+        game.wait(20)
+
+
+def ending(out: Path, state: Path) -> None:
+    game, agent = start(out)
+    kept = (out / "ending.mcs").resolve()
+    try:
+        agent.bpmode("log")
+        agent.breakpoints("write", [f"{TYPE:08X}-{TYPE + 1:08X}"])
+        load(agent, state, 1)
+        for done in range(0, 20000, 30):
+            if agent.bus_read(ENDING, 1)[0] == CAMMY:
+                break
+            for address in VITALITY:
+                agent.bus_write(address, b"\0\0")
+            step(agent, 30)
+            if done % 600 == 0:
+                agent.screenshot(out / f"f{done:05d}.png")
+        else:
+            raise SystemExit("Cammy's ending never began")
+        print("ending after", done, "frames", flush=True)
+        agent.run()
+        agent.savestate(kept)
+        agent.pause()
+        for name, setting in (("OFF", 1), ("ON", 0)):
+            load(agent, kept, setting)
+            for _ in range(BEFORE_FLASH // 30):
+                step(agent, 30)
+            watch(agent, out, name, VITALITY[0])
+    finally:
+        game.terminate()
+        game.wait(20)
+
+
 if __name__ == "__main__":
     OUT = Path(sys.argv[2])
     OUT.mkdir(parents=True, exist_ok=False)
     if sys.argv[1] == "move":
         move(OUT, Path(sys.argv[3]))
+    elif sys.argv[1] == "rogue":
+        rogue(OUT, Path(sys.argv[3]))
+    elif sys.argv[1] == "ending":
+        ending(OUT, Path(sys.argv[3]))
     else:
         quote(OUT, Path(sys.argv[3]), int(sys.argv[4]))

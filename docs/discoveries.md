@@ -1360,5 +1360,10 @@ Reproduce: `research/experiments/EXP-0074/README.md`.
 - **Also shown:** the win quote's flash appears with ON and not with OFF; type
   2 is the strobe behind "FIGHT!"; the setting survives BACK UP: SAVE and a
   restart.
+- **Rogue's copy** (`MC03.SHP`, decoded `0xBD72`), started by writing her
+  state: the same frames with OFF and ON as Gouki's, also as the finishing
+  blow.
+- **Endings:** the only flash is in Cammy's (slot 17), 8 starts 6 frames
+  apart; white with ON, nothing with OFF.
 
 Reproduce: `research/experiments/EXP-0075/README.md`, "Reproduction".
