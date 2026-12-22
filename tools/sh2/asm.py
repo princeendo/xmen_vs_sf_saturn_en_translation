@@ -119,8 +119,8 @@ class Assembler:
     def mov_b_load(self, m: int, n: int, post: bool = False) -> None:
         self.op((0x6004 if post else 0x6000) | n << 8 | m << 4)
 
-    def mov_w_load(self, m: int, n: int) -> None:
-        self.op(0x6001 | n << 8 | m << 4)
+    def mov_w_load(self, m: int, n: int, post: bool = False) -> None:
+        self.op((0x6005 if post else 0x6001) | n << 8 | m << 4)
 
     def mov_l_load(self, m: int, n: int, post: bool = False) -> None:
         self.op((0x6006 if post else 0x6002) | n << 8 | m << 4)
@@ -161,6 +161,9 @@ class Assembler:
 
     def jsr(self, m: int) -> None:
         self.op(0x400B | m << 8)
+
+    def jmp(self, m: int) -> None:
+        self.op(0x402B | m << 8)
 
     def shll(self, n: int) -> None:
         self.op(0x4000 | n << 8)

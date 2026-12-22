@@ -42,12 +42,18 @@ build starts from the American files with the sites unpatched, and adds:
   Its tables (``SITES``, then the entries) follow the continue hints in the
   gap after the first segment, where the build appends them.
 
+With ``flash`` (`OPT-001`), ``menu_blob`` adds a WHITE FLASH row
+(`tools.disc.flash_option`) after NAMES, as state 12 on line 25; COMBO GAUGE
+moves to state 13 on line 27. The exit line then falls on line 27, or, with
+COMBO GAUGE, on line 29, below the 28 visible lines.
+
 Each patch is (WRAM-H address, original bytes, new bytes); the originals are
 checked before any write.
 """
 
 from __future__ import annotations
 
+from tools.disc import flash_option
 from tools.sh2.asm import Assembler
 
 SETTING = 0x0601E370  # EXP-0068/EXP-0069: no other reader or writer
@@ -120,12 +126,20 @@ def _string(seg2: bytes, base: int, address: int) -> bytes:
 
 
 def menu_blob(
-    origin: int, seg2: bytes, base: int = 0x0601F000
+    origin: int, seg2: bytes, base: int = 0x0601F000, flash: bool = False
 ) -> tuple[bytes, dict[str, int]]:
     """The menu data and code at ``origin``; ``seg2`` is the game's decoded
-    second segment, loaded at ``base``. Returns the bytes and their addresses."""
+    second segment, loaded at ``base``. ``flash`` adds the WHITE FLASH row.
+    Returns the bytes and their addresses."""
     names = ROWS_LABEL.ljust(16).encode("ascii") + b"\0"
     gauge = GAUGE_LABEL.ljust(16).encode("ascii") + b"\0"
+    added = [names]
+    value_lists: dict[str, tuple[str, ...]] = {"names_values": NAMES_VALUES}
+    handlers = [("gauge_handler", "gauge")]  # states 12 on: label, byte
+    if flash:
+        added.append(flash_option.LABEL.ljust(16).encode("ascii") + b"\0")
+        value_lists["flash_values"] = flash_option.VALUES
+        handlers.insert(0, ("flash_handler", "flash"))
     lists: dict[int, list[bytes]] = {}
     for literal, game in ROW_LISTS.items():
         rows, at = [], game - base
@@ -133,7 +147,7 @@ def menu_blob(
             rows.append(_string(seg2, base, game + offset))
             at += 2
         combo = rows[-1].startswith(b"COMBO GAGE")
-        rows = (rows[:-1] if combo else rows) + [names] + ([gauge] if combo else [])
+        rows = (rows[:-1] if combo else rows) + added + ([gauge] if combo else [])
         lists[literal] = rows
     strings = list(dict.fromkeys(s for rows in lists.values() for s in rows))
     a = Assembler(origin)
@@ -144,13 +158,17 @@ def menu_blob(
         for _row in rows:
             a.word(0)  # placeholder, fixed below
         a.word(0)
-    a.label("names_values")
-    addresses["names_values"] = a.pc
-    a.word(0)
-    a.word(0)
-    value_strings = [v.ljust(6).encode("ascii") + b"\0" for v in NAMES_VALUES]
+    value_strings = {
+        name: [v.ljust(6).encode("ascii") + b"\0" for v in values]
+        for name, values in value_lists.items()
+    }
+    for name, values in value_strings.items():
+        a.label(name)
+        addresses[name] = a.pc
+        for _value in values:
+            a.word(0)
     string_at: dict[bytes, int] = {}
-    for s in strings + value_strings:
+    for s in [*strings, *(v for values in value_strings.values() for v in values)]:
         string_at[s] = a.pc
         a.data(s)
     a.data(bytes(-a.pc % 4))  # the strings end anywhere
@@ -159,27 +177,30 @@ def menu_blob(
     for k in range(DISPATCH[2]):
         at = DISPATCH[1] - base + 4 * k
         a.long(int.from_bytes(seg2[at : at + 4], "big"))
-    a.long("gauge_handler")
-    a.label("gauge_handler")  # state 12: as state 11's handler, for the gauge byte
-    addresses["gauge_handler"] = a.pc
-    a.mov_l_label("pad", 1)
-    a.mov_l_label("gauge", 6)
-    a.mov_imm(1, 7)
-    a.mov_imm(1, 8)
-    a.mov_imm(1, 9)
-    for call in ("stepper", "cursor", "labels", "values", "start"):
-        a.mov_l_label(call, 0)
-        a.jsr(0)
-        a.push_pr()  # the game's convention: the callee pops it
-    a.pop_pr()
-    a.rts()
-    a.nop()
+    for handler, _byte in handlers:
+        a.long(handler)
+    for handler, byte in handlers:  # as state 11's handler, for another byte
+        a.label(handler)
+        addresses[handler] = a.pc
+        a.mov_l_label("pad", 1)
+        a.mov_l_label(byte, 6)
+        a.mov_imm(1, 7)
+        a.mov_imm(1, 8)
+        a.mov_imm(1, 9)
+        for call in ("stepper", "cursor", "labels", "values", "start"):
+            a.mov_l_label(call, 0)
+            a.jsr(0)
+            a.push_pr()  # the game's convention: the callee pops it
+        a.pop_pr()
+        a.rts()
+        a.nop()
     a.label("draw")  # called from the old row-10 drawing (DRAW_BLOCK)
     addresses["draw"] = a.pc
-    for byte, values, line, skip in (
-        ("setting", "names_list", 23, None),
-        ("gauge", "gauge_list", 25, "flag"),
-    ):
+    drawn: list[tuple[str, str, str | None]] = [("setting", "names_list", None)]
+    if flash:
+        drawn.append(("flash", "flash_list", None))
+    drawn.append(("gauge", "gauge_list", "flag"))
+    for line, (byte, value_list, skip) in zip((23, 25, 27), drawn, strict=False):
         if skip:
             a.mov_l_label(skip, 1)
             a.mov_b_load(1, 0)
@@ -187,7 +208,7 @@ def menu_blob(
             a.branch("bt", "drawn")
         a.mov_l_label(byte, 1)
         a.mov_b_load(1, 0)
-        a.mov_l_label(values, 1)
+        a.mov_l_label(value_list, 1)
         a.mov(1, 8)
         a.shll(0)
         a.mov_w_index(1, 0)
@@ -209,6 +230,8 @@ def menu_blob(
         ("names_list", "names_values"),
         ("gauge_list", GAUGE_VALUES),
     ]
+    if flash:
+        pool += [("flash", flash_option.SETTING), ("flash_list", "flash_values")]
     pool += [(c, CALLS[c]) for c in ("stepper", "cursor", "labels", "values", "start")]
     for name, value in pool:
         a.label(name)
@@ -219,10 +242,11 @@ def menu_blob(
         for k, row in enumerate(rows):
             at = start - origin + 2 * k
             blob[at : at + 2] = (string_at[row] - start).to_bytes(2, "big")
-    start = addresses["names_values"]
-    for k, s in enumerate(value_strings):
-        at = start - origin + 2 * k
-        blob[at : at + 2] = (string_at[s] - start).to_bytes(2, "big")
+    for name, values in value_strings.items():
+        start = addresses[name]
+        for k, s in enumerate(values):
+            at = start - origin + 2 * k
+            blob[at : at + 2] = (string_at[s] - start).to_bytes(2, "big")
     return bytes(blob), addresses
 
 
@@ -241,7 +265,9 @@ def menu_patches(addresses: dict[str, int]) -> list[tuple[int, str, str]]:
             _hex(addresses["table"].to_bytes(4, "big")),
         )
     )
-    out += [(at, old, new) for at, (old, new) in CURSOR_LIMITS.items()]
+    more = "flash_handler" in addresses  # WHITE FLASH: one more row
+    for at, (old, limit) in CURSOR_LIMITS.items():
+        out.append((at, old, f"{int(limit, 16) + more:04X}"))
     out.append(EXIT_LINE)
     out.append((*DRAW_LITERAL, _hex(addresses["draw"].to_bytes(4, "big"))))
     call = "D01B 400B 0009" + " 0009" * 13
@@ -404,8 +430,11 @@ def routine(origin: int, data: int) -> bytes:
     return code
 
 
-def patches(addresses: dict[str, int]) -> list[tuple[int, str, str]]:
-    """Every in-place patch: the hook and the rows (the routine and
-    ``menu_blob`` are the third segment)."""
-    out = [(HOOK_LITERAL, "0601 48C0", _hex(CODE.to_bytes(4, "big"))), HOOK_CODE]
+def patches(
+    addresses: dict[str, int], entry_point: int = CODE
+) -> list[tuple[int, str, str]]:
+    """Every in-place patch: the hook, which calls ``entry_point``, and the rows
+    (the routine and ``menu_blob`` are the third segment)."""
+    hook = _hex(entry_point.to_bytes(4, "big"))
+    out = [(HOOK_LITERAL, "0601 48C0", hook), HOOK_CODE]
     return out + menu_patches(addresses)

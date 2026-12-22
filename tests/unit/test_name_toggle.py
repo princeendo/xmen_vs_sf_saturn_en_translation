@@ -2,7 +2,7 @@ from __future__ import annotations
 
 import pytest
 
-from tools.disc import name_toggle
+from tools.disc import flash_option, name_toggle
 from tools.disc.english_mode import as_bytes
 from tools.disc.name_toggle import entry, menu_patches, patches, routine, runs, tables
 from tools.sh2.asm import Assembler
@@ -145,6 +145,87 @@ def test_the_menu_blob_adds_names_and_combo_gauge() -> None:
     assert entries[:12] == [0x06028000 + k for k in range(12)]
     assert entries[12] == addresses["gauge_handler"]
     assert origin + len(blob) <= name_toggle.TAIL_END
+
+
+def test_the_flash_row_sits_between_names_and_combo_gauge() -> None:
+    origin = 0x002FF9D0
+    seg = synthetic_second_segment()
+    blob, addresses = name_toggle.menu_blob(origin, seg, BASE, flash=True)
+    everyday = read_list(blob, origin, addresses["list_6028560"])
+    flagged = read_list(blob, origin, addresses["list_6028568"])
+    assert [r.strip() for r in everyday][-2:] == [b"NAMES", b"WHITE FLASH"]
+    assert [r.strip() for r in flagged][-3:] == [
+        b"NAMES",
+        b"WHITE FLASH",
+        b"COMBO GAUGE",
+    ]
+    assert {len(r) for r in flagged} == {16}
+    values = read_list(blob, origin, addresses["flash_values"], 2)
+    assert [v.strip() for v in values] == [b"ON", b"OFF"]
+    table = addresses["table"] - origin + 4 * 12
+    states = [int.from_bytes(blob[table + k : table + k + 4], "big") for k in (0, 4)]
+    assert states == [addresses["flash_handler"], addresses["gauge_handler"]]
+    # The cursor reaches state 12 (WHITE FLASH), or 13 with COMBO GAUGE.
+    limits = {
+        a: new
+        for a, _, new in menu_patches(addresses)
+        if a in name_toggle.CURSOR_LIMITS
+    }
+    assert sorted(limits.values()) == ["E70C"] * 3 + ["E70D"] * 3
+
+
+def test_the_flash_row_steps_and_draws_its_own_byte() -> None:
+    origin = 0x002FF9D0
+    seg = synthetic_second_segment()
+    blob, addresses = name_toggle.menu_blob(origin, seg, BASE, flash=True)
+
+    def text(start: int, end: int) -> list[str]:
+        return [decode(blob, origin, a)[1] for a in range(start, end, 2)]
+
+    def literals(lines: list[str], register: int) -> list[int]:
+        loads = [x for x in lines if x.startswith("mov.l @(0x") and "! " in x]
+        return [int(x.split("! ")[1], 16) for x in loads if f",r{register} " in x]
+
+    flash, gauge = addresses["flash_handler"], addresses["gauge_handler"]
+    assert literals(text(flash, gauge), 6) == [flash_option.SETTING]
+    assert literals(text(gauge, addresses["draw"]), 6) == [name_toggle.GAUGE]
+    calls = ("stepper", "cursor", "labels", "values", "start")
+    for lines in (text(flash, gauge), text(gauge, addresses["draw"])):
+        assert literals(lines, 0) == [name_toggle.CALLS[c] for c in calls]
+        assert lines[2:5] == ["mov #1,r7", "mov #1,r8", "mov #1,r9"]
+        assert [x for x in lines[5:] if not x.startswith("mov.l @(")] == [
+            *["jsr @r0", "sts.l pr,@-r15"] * len(calls),
+            *["lds.l @r15+,pr", "rts", "nop"],
+        ]
+    lines = text(addresses["draw"], origin + len(blob))
+    lines = lines[: lines.index("rts")]
+    assert [x for x in lines if x.endswith(",r2") and x.startswith("mov #")] == [
+        "mov #23,r2",
+        "mov #25,r2",
+        "mov #27,r2",
+    ]
+    assert literals(lines, 1) == [
+        name_toggle.SETTING,
+        addresses["names_values"],
+        flash_option.SETTING,
+        addresses["flash_values"],
+        name_toggle.FLAG,
+        name_toggle.GAUGE,
+        name_toggle.GAUGE_VALUES,
+    ]
+
+
+def test_the_flash_build_fits_the_tail_and_hooks_the_flash_routine() -> None:
+    code = routine(name_toggle.CODE, 0x0601EDC0)
+    origin = name_toggle.CODE + len(code)
+    seg = synthetic_second_segment()
+    blob, addresses = name_toggle.menu_blob(origin, seg, BASE, flash=True)
+    entry_point = origin + len(blob) + -len(blob) % 4
+    extra = flash_option.routine(entry_point, name_toggle.CODE)
+    assert entry_point + len(extra) <= name_toggle.TAIL_END
+    by_address = {a: n for a, _, n in patches(addresses, entry_point)}
+    hook = as_bytes(by_address[name_toggle.HOOK_LITERAL])
+    assert hook == entry_point.to_bytes(4, "big")
 
 
 def test_patches_keep_their_size() -> None:

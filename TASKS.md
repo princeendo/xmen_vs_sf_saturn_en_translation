@@ -13,7 +13,7 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
 - **2026-10-27: repository set up** (`SESSION-0001`). Phase A is done: the
   Python project, rules, ignore list, and the identity of the Saturn source
   image (`ENV-006`, `references/saturn_jp/README.md`).
-- Reverse-engineering experiments in progress: none.
+- Reverse-engineering experiments in progress: `EXP-0075` (`OPT-001`).
 - **2026-10-27: policy confirmed** (`DOC-002`, `docs/localization_policy.md`):
   official arcade English, opt-in grammar fixes, recorded new translations
   for gaps, two name variants, all special surfaces in
@@ -533,7 +533,11 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
 - **2026-11-02** (`SESSION-0109`): local cleanup; only save states,
   the source image, Mednafen homes and executables, and build inputs kept
   (`research_log.md`).
-- **Next:** no task is open. A new phase starts only on the user's request.
+- **2026-12-22** (`SESSION-0110`, `EXP-0075`): the WHITE FLASH option built
+  and checked offline (`OPT-001`, reference `flash_switch_v4`); not yet run
+  in an emulator.
+- **Next:** `OPT-001`'s in-game checks, once the user agrees to an emulator
+  run. No other task is open.
 
 ## Milestones
 
@@ -3500,6 +3504,46 @@ check".
   `5bfb1a925a03cc5bd6a7c04a38d31727`. Whether the site lists that hash, and
   whether its achievements hold with the patch, are open
   (`docs/known_unknowns.md`).
+
+## Phase V: Extra Options (`OPT-001`)
+
+Requested by the user (2026-12-22), who passed on a player's feedback: an
+option to turn the full-screen white flashes off, keeping them in moves such
+as Akuma's Shun Goku Satsu.
+
+### OPT-001 - A WHITE FLASH option
+
+- **Status:** `IN_PROGRESS`
+- **Milestone:** After 0.1.0
+- **Dependencies:** LOC-010.
+- **Blockers:** The in-game checks need an emulator run, which needs the
+  user's agreement.
+- **Objective:** An Options row, WHITE FLASH, ON by default. OFF removes the
+  full-screen flashes (hits, K.O., menu, win quotes, endings) and keeps the
+  white screens that special moves hold themselves. ON is the game as it was.
+- **Acceptance criteria:**
+  - **Engine:** every flash type, its starters and callers found in the code
+    (listed in `EXP-0075`), and each caller tied to a screen or a move, type
+    2's included (open).
+  - **Setting:** a byte in the saved settings with no other user, confirmed by
+    a write log over a session; saved by BACK UP: SAVE and loaded again; 0,
+    what existing saves hold, means ON.
+  - **Row:** WHITE FLASH drawn and stepped in Options with COMBO GAUGE hidden
+    and shown; NAMES and COMBO GAUGE unchanged; the exit line readable in the
+    everyday menu.
+  - **OFF, in the game:** a hit flash, the K.O., the main menu, a win quote
+    and an ending flash without white; the Shun Goku Satsu still white, also
+    when it is the finishing blow, and Rogue's copy of it (`MC03.SHP`) with
+    Gouki in the match.
+  - **ON, in the game:** the same scenes as in `name_toggle_v4`.
+  - **Build and verify:** a build option; a regression reference; the older
+    references unchanged; a cold-boot check by the user.
+- **Notes:** Built 2026-12-22 (`--flash-switch`, `tools/disc/flash_option.py`,
+  reference `flash_switch_v4`) and checked offline by running the game's own
+  engine code (`EXP-0075`). Methods read first: MSHvSF `OPT-001` to `OPT-006`,
+  Night Warriors `EDITION-002`, Cyberbots `OPT-001`. Release 0.1.0 does not
+  have the option. The opening sequence (`XVSOPEN.PCA`) is a
+  separate program, outside it.
 
 ## Later Milestones (outline only)
 

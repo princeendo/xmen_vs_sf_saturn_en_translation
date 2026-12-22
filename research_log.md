@@ -3498,3 +3498,72 @@ image, the BIOS, `ref003/xmvsfu-68k.bin`, and the 25 `firmware` links to the
 BIOS (listed in `SYMLINKS.tsv`). Server-side `sha256sum -c` passed for every
 row; Plex health passed. Access and logging followed
 `remote_server_maintenance` (its research_log entry of 2026-11-02).
+
+## 2026-12-22 — SESSION-0110: a WHITE FLASH option (OPT-001, EXP-0075)
+
+User request (shortened): use the other Saturn repositories that add options
+to the game's menu, then "begin the process of building out a task to
+implement this feedback": an option to turn the white flashes off that keeps
+them in moves such as the Shun Goku Satsu. After implementing, two reviewing
+subagents per round, at least three rounds, until two rounds in a row need no
+edits.
+
+- Read: MSHvSF `OPT-001`-`OPT-006`, Night Warriors `EDITION-002`, Cyberbots
+  `OPT-001`, and the player's two patches (`0x0604409C`, `0x06044066`).
+- Found, in the code: the flash engine, its types, and that the Shun Goku
+  Satsu's white is started from `MC0F.SHP` (with a copy in `MC03.SHP`), apart
+  from the seven shared starts (SUPPORTED, not seen; `EXP-0075`).
+- Built: `tools/disc/flash_option.py`, `build_english --flash-switch`,
+  reference `flash_switch_v4`; `tools/sh2/run.py`, an SH-2 interpreter for
+  offline tests.
+- Review round 1 (two subagents: code, evidence). No wrong behaviour. Edits
+  made: the build now refuses code whose flash sites differ
+  (`flash_option.check`), tests tie the sites and the menu's bytes to fixed
+  values (seven deliberate mistakes that passed before now fail), `scan.py`
+  added, and the record corrected (type 2's and 20's callers, the search's
+  limits, the on-disc changes, the ten states, what `engine.py` runs).
+- Review round 2: code, no required edits; evidence, edits to the record only
+  (the states' paths and sizes, which two show Gouki, the opening sequence's
+  flashes marked UNKNOWN, this log's checks). Made.
+- Full regression, `./invenv.sh python -m tools.disc.regression --report
+  docs/regression_report.md`, 12:54 to 14:37: 19 of 19 references match, so
+  `name_toggle_v4` and the older builds are unchanged. It ran with
+  `build_english.py` as it was before `flash_option.check` was added.
+- Final code, `./invenv.sh python -m tools.disc.regression --only
+  flash_switch_v4`, 14:37 to 14:47: match, with the check in the build.
+- After round 2's edits: `pytest` 294 passed; `ruff check .`, `ruff format
+  --check .` and `mypy tools tests` clean; `EXP-0075/engine.py` all as
+  predicted.
+- Review round 3: code, no required edits (its two optional checks were added
+  to existing tests:
+  the setting's exact address, and the row handlers' calls and ending; the
+  three deliberate mistakes that passed before now fail). Evidence, edits to
+  the record and one docstring: how Rogue's copy differs, two more readers of
+  the timer, the bytes `name_toggle_v4` held and the third segment's hashes,
+  which file checks the originals, "for 64 frames". Made; each was checked
+  against the decoded files first.
+- After round 3's edits: `pytest` 294 passed; `ruff check .`, `ruff format
+  --check .` and `mypy tools tests` clean.
+- `./invenv.sh python -m tools.disc.regression --only name_toggle_v4`,
+  14:52 to 15:01: match, with the final build scripts. The older references
+  were last built in the full run; the check added since runs only on
+  `--flash-switch` builds. After the `flash_switch_v4` rebuild above, the
+  build scripts changed only in `flash_option.py`'s docstring.
+- Review round 4: code, no required edits; evidence, two claims toned down
+  (what the player reported about each patch; "no other user" of the setting's
+  byte is "none found"). Optional points taken: types 12 and 14, the leftover
+  colour, a stricter test of the row handlers, and the evidence that type 20
+  is the K.O. flash, which also makes the finishing-blow risk more likely.
+- After round 4's edits: `pytest` 294 passed; `ruff check .`, `ruff format
+  --check .` and `mypy tools tests` clean. The build scripts changed only in a
+  comment.
+- Review round 5: code, no required edits; evidence, one: all three K.O.
+  flash starts need vitality 0, not only two (an error round 4's edits
+  added). Fixed. One test added: the two new instruction forms decode back.
+- After round 5's edits: `pytest` 295 passed; `ruff check .`, `ruff format
+  --check .` and `mypy tools tests` clean. No build script changed.
+- Review round 6: no required edits from either reviewer (first clean round).
+- Review round 7: no required edits from either reviewer. Two clean rounds in
+  a row, seven in all, so the review is complete.
+- No emulator was run: the user was not asked yet. So nothing goes into
+  `docs/discoveries.md`, and `OPT-001` stays `IN_PROGRESS`.

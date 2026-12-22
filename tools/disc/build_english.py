@@ -4,7 +4,8 @@ Run from the repository root:
 
     ./invenv.sh python -m tools.disc.build_english SPEC [SPEC ...] OUT
         [--program PATH] [--fix-grammar] [--patch-version {2,3,4}]
-        [--names {us,none,saturn,toggle}] [--boot-warnings] [--image DIR]
+        [--names {us,none,saturn,toggle}] [--flash-switch] [--boot-warnings]
+        [--image DIR]
 
 Each SPEC is a translation record such as
 `data/translations/ryu_win_quotes.json`. For each English record it names the
@@ -51,6 +52,12 @@ sites unpatched, and adds `tools.disc.name_toggle`: a NAMES row in Options
 and a routine, in a third ``MMPACK.PCA`` segment, that switches the sites
 and copies the Saturn variant's bytes (built here in memory) over each
 changed file once it is loaded.
+
+``--flash-switch`` (`OPT-001`, `EXP-0075`; needs ``--names toggle``) adds a
+WHITE FLASH row to Options and `tools.disc.flash_option`'s routine to the
+third segment. On (the default) changes nothing; off hides the full-screen
+white flashes, except those the fighter files start themselves (Gouki's Shun
+Goku Satsu and Rogue's equivalent).
 
 ``--special`` (`SPEC-004`, `EXP-0061`) adds the special cases the user approved
 in `SPEC-003`. It needs patch version 4 and Apocalypse's win-quote SPEC
@@ -112,7 +119,7 @@ from itertools import pairwise
 from pathlib import Path
 from typing import Any
 
-from tools.disc import boss_boxes, continue_hints, name_toggle
+from tools.disc import boss_boxes, continue_hints, flash_option, name_toggle
 from tools.disc.attract_captions import ROOM as CAPTION_ROOM
 from tools.disc.attract_captions import XVSOPEN, XVSOPEN_BASE, ZOOM_PATCHES
 from tools.disc.attract_captions import build as build_captions
@@ -620,6 +627,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     parser.add_argument("--fix-grammar", action="store_true")
     parser.add_argument("--patch-version", type=int, choices=(2, 3, 4), default=3)
     parser.add_argument("--names", choices=(*VARIANTS, "toggle"), default="us")
+    parser.add_argument("--flash-switch", action="store_true")
     parser.add_argument("--boot-warnings", action="store_true")
     parser.add_argument("--special", action="store_true")
     parser.add_argument("--no-challengers", action="store_true")
@@ -636,6 +644,8 @@ def main(argv: Sequence[str] | None = None) -> int:
     toggle = args.names == "toggle"
     if toggle and args.patch_version != 4:
         parser.error("--names toggle needs --patch-version 4")
+    if args.flash_switch and not toggle:
+        parser.error("--flash-switch needs --names toggle")
     edited: list[dict[str, object]] = []
     patches = with_names(
         mmpack_patches(specs, args.patch_version), "none" if toggle else args.names
@@ -654,6 +664,7 @@ def main(argv: Sequence[str] | None = None) -> int:
     summary: dict[str, object] = {
         "patch_version": args.patch_version,
         "names": args.names,
+        "flash_switch": args.flash_switch,
         "boot_warnings": args.boot_warnings,
         "special": args.special,
         "no_challengers": args.no_challengers,
@@ -728,12 +739,20 @@ def main(argv: Sequence[str] | None = None) -> int:
         (_, first_size), (second_dest, _) = split_header(raw)[1]
         second = decompress_entries(raw)[1][first_size:]
         menu, addresses = name_toggle.menu_blob(
-            name_toggle.CODE + len(code), second, second_dest
+            name_toggle.CODE + len(code), second, second_dest, args.flash_switch
         )
         third = code + menu + bytes(-len(menu) % 4)
+        entry_point = name_toggle.CODE
+        if args.flash_switch:  # runs first, then jumps to the names routine
+            endings = decompress_file(read_file("MCED.SHP;1"))[0]
+            flash_option.check({second_dest: second, flash_option.MCED_BASE: endings})
+            entry_point += len(third)
+            third += flash_option.routine(entry_point, name_toggle.CODE)
         if name_toggle.CODE + len(third) > name_toggle.TAIL_END:
             raise ValueError("the toggle's third segment does not fit WRAM-L")
-        patches = with_extra(patches, name_toggle.patches(addresses), "name-toggle")
+        patches = with_extra(
+            patches, name_toggle.patches(addresses, entry_point), "name-toggle"
+        )
         appended += tables
         segments.append((name_toggle.CODE, third))
         summary["name_toggle_code_sha256"] = hashlib.sha256(third).hexdigest()

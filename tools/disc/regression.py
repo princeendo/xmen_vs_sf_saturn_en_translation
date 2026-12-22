@@ -8,6 +8,7 @@ Run from the repository root:
 The references are `data/regression/references.json` (`RE-011`). Each one
 names the specs, the patch version, the name variant (``names``; ``none``
 when absent, as for every reference made before `LOC-005`), whether the
+WHITE FLASH row is built (``flash_switch``, `OPT-001`), whether the
 boot-warning pictures are built (``boot_warnings``, `BOOT-004`), whether the
 special cases are (``special``, `SPEC-004`), whether the "no challengers"
 sign is (``no_challengers``, `NOCH-001`), whether the attract captions are
@@ -88,6 +89,7 @@ def rebuild(reference: dict[str, object]) -> dict[str, object]:
         str(reference["patch_version"]),
         "--names",
         str(reference.get("names", "none")),
+        *(["--flash-switch"] if reference.get("flash_switch") else []),
         *(["--boot-warnings"] if reference.get("boot_warnings") else []),
         *(["--special"] if reference.get("special") else []),
         *(["--no-challengers"] if reference.get("no_challengers") else []),
