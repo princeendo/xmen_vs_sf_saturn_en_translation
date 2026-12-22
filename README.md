@@ -199,7 +199,7 @@ reference image's exact specs and options.
 | `SPEC … OUT` | The win-quote specs (`*_win_quotes.json`) and ending specs (`*_ending.json`) to build, then the folder for the built files. | all 18 win-quote and 17 ending specs |
 | `--patch-version 2` / `3` / `4` | The code patch that turns on the English modes. Endings need 4; 3 is the default. | `4` |
 | `--names us` / `saturn` / `toggle` / `none` | American names (the default), Saturn names, both with the NAMES row in Options, or the names as the Saturn has them (the earliest builds). | `toggle` |
-| `--flash-switch` | A WHITE FLASH row in Options: OFF removes the full-screen white flashes, except those special moves hold themselves (Akuma's Shun Goku Satsu). Needs `--names toggle`. Not yet tested in the game (`OPT-001`). | off |
+| `--flash-switch` | A WHITE FLASH row in Options: OFF removes the full-screen white flashes, except those special moves hold themselves (Akuma's Shun Goku Satsu). Needs `--names toggle`. Tested in the game except Rogue's copy of that move and the endings (`OPT-001`). | off |
 | `--boot-warnings` | The five boot warnings in English (new translation). | on |
 | `--special` | Apocalypse's boxes (new translation) and Alpha Chun-Li's English. Needs `--patch-version 4` and Apocalypse's win-quote spec. | on |
 | `--no-challengers` | The arcade's NO CHALLENGERS sign. | on |

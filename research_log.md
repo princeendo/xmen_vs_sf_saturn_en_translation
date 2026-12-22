@@ -3565,5 +3565,22 @@ edits.
 - Review round 6: no required edits from either reviewer (first clean round).
 - Review round 7: no required edits from either reviewer. Two clean rounds in
   a row, seven in all, so the review is complete.
-- No emulator was run: the user was not asked yet. So nothing goes into
-  `docs/discoveries.md`, and `OPT-001` stays `IN_PROGRESS`.
+- Until then no emulator was run: the user had not been asked.
+
+Later in SESSION-0110, asked whether to build the test image and run it with
+them present, the user answered (verbatim): "Yes, set it up".
+
+- **Build:** `./invenv.sh python -m tools.disc.regression --keep --only
+  flash_switch_v4`: match.
+- **Play** (`play_check.py`; `play1` was stopped so the user could reconnect
+  the controller, `play2` is the evidence): the row, OFF, BACK UP: SAVE, part
+  of a fight; after a restart the user said (verbatim) "I see white flash as
+  off." They could not land the Shun Goku Satsu reliably.
+- **The move** was therefore scripted from a state of that fight
+  (`in_game.py`). OFF keeps its white, also as the finishing blow (D-064), so
+  the risk the reviews named is settled: 2 frames.
+- **Failed tries:** key presses while the emulator is halted do not reach the
+  game; real-time presses land only sometimes, so the script saves the first
+  success and replays it.
+- **Left:** Rogue's move, an ending's flash, the row with COMBO GAUGE.
+  `OPT-001` stays `IN_PROGRESS`.

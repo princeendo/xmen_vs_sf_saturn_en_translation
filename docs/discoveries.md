@@ -1347,3 +1347,18 @@ Reproduce: `research/experiments/EXP-0070/README.md`.
   (`ra_header`).
 
 Reproduce: `research/experiments/EXP-0074/README.md`.
+
+## D-064 (Options): The Shun Goku Satsu keeps its white screen with WHITE FLASH OFF (`OPT-001`, `EXP-0075`)
+
+- **Why it can:** the move's white is a type 0 flash that Gouki's own file
+  (`MC0F.SHP`) starts and holds. The option redirects only the seven shared
+  type 0 starts and the table flashes.
+- **Shown** on `flash_switch_v4`, one state replayed with the setting OFF and
+  ON, twice: with the opponent surviving, white to frame 61 in both. As the
+  finishing blow, white to frame 59 in both, when the K.O. flash starts; its
+  strobe then shows with ON only.
+- **Also shown:** the win quote's flash appears with ON and not with OFF; type
+  2 is the strobe behind "FIGHT!"; the setting survives BACK UP: SAVE and a
+  restart.
+
+Reproduce: `research/experiments/EXP-0075/README.md`, "Reproduction".

@@ -1,11 +1,11 @@
 # EXP-0075 (Options): The White Flashes, and a Row That Turns Them Off
 
 Task: OPT-001
-Status: IN_PROGRESS (built and checked offline 2026-12-22; not yet run in an
-emulator)
-Confidence: SUPPORTED for the flash engine's map and for the option (read
-from the untouched code, and computed by running that code in an
-interpreter); nothing here has been seen on a screen yet
+Status: IN_PROGRESS (built, checked offline and played 2026-12-22; Rogue's
+move, an ending's flash and the row beside COMBO GAUGE not seen yet)
+Confidence: CONFIRMED for the Shun Goku Satsu keeping its white with OFF, the
+win quote's flash, the saved setting and what type 2 is (seen in the game);
+SUPPORTED for the rest of the engine's map
 
 ## Observation
 
@@ -51,8 +51,8 @@ files. R11 is `0x060F8000` in this code.
   K.O. flash, and a super that finishes the opponent starts it while the super
   runs (SUPPORTED). Type 2: `0x0606D91C`, in an object's handler
   that also plays a sound and copies a palette; a later state of it
-  (`0x0606DA0C`) waits for the timer to reach 0. What that object is on
-  screen is UNKNOWN.
+  (`0x0606DA0C`) waits for the timer to reach 0. In the game it is the strobe
+  behind a fight's "FIGHT!" (below).
 - **Types 16, 18 and 22** (`0x06043F2C`, `0x06043F5C`, `0x06043FB4`): the
   super moves' backgrounds (SUPPORTED for 16, running in `f00009769`, whose
   preview shows one; 18 and 22 from their code only). Not changed.
@@ -128,7 +128,7 @@ writing):
 
 Expected: the row and its values draw and step, everything else as in
 `name_toggle_v4`. Observed: the bytes, from the build's `changes.json`; the
-screen, not yet.
+screen, "In the game" below.
 
 The Options rows: WHITE FLASH is state 12 on line 25, after NAMES; the hidden
 COMBO GAUGE row, when unlocked, becomes state 13 on line 27. "PRESS START
@@ -139,7 +139,7 @@ the screen, when COMBO GAUGE shows (START still exits).
 (`0x0601E350`-`0x0601E417`, `EXP-0069`), next to NAMES. `scan.py` found no
 literal for it (with the limit on undecoded files above), its neighbours in
 use (`0x0601E36E`, `0x0601E3BA`) are single-byte counters, and it was 0 in
-all ten extracted states (hashes below). No write log yet.
+all ten extracted states (hashes below). Write log: below.
 
 ## Prediction
 
@@ -232,16 +232,52 @@ written for this task. No emulator.
   | `end001/f00220576.mcs` | 5,278,395 | `70c8db20d38e9db28ec3a736e55f75bd4620e7b00324a8c6124515fd36b50519` | not loaded |
   | `end001/f00221258.mcs` | 5,273,423 | `dbad90c0412c80f7ebc7dc7512329ba313a0252d8e3ae91275bffbb962a72384` | not loaded |
 
-**Not observed yet (needs an emulator run, with the user's agreement):** the
-row on screen and its exit line; the setting saved and loaded; each flash on
-screen with ON and OFF; the Shun Goku Satsu and Rogue's move with OFF; a
-write log on `0x0601E371`.
+### In the game (2026-12-22, `flash_switch_v4`, patched Mednafen, 4 MB cart)
+
+**The user's play** (`play_check.py`, two boots; screenshots and a write log):
+
+- **Row:** WHITE FLASH under NAMES, ON, then OFF; the exit line readable below
+  it; COMBO GAUGE hidden.
+- **Saved:** BACK UP: SAVE with OFF; after closing and booting again, the user
+  read OFF in Options.
+- **Writes to `0x0601E371`** over both boots (Options, a save, a load, part of
+  a fight, attract): the BIOS (`0x00002364`) and `0x06009224`, both during
+  start-up, and the menu's stepper (`0x06029CEC`) once. No other.
+- **Hits with OFF:** 40 hit flashes (type 4) started; no screenshot of the
+  fight (four a second) is white.
+- **Main menu:** its flash started as type 0 with ON and as type 2, hidden,
+  after OFF.
+
+**The Shun Goku Satsu** (`in_game.py move`): scripted inputs from a state of
+the user's fight, level 3 and the opponent's position written to RAM; one
+state, replayed four times. The type 0 start is Gouki's own. Run twice, with
+the same frames both times:
+
+| Setting | Opponent | White from the start to | Then |
+| --- | --- | --- | --- |
+| OFF | survives (damage at 59) | 61 | nothing |
+| ON | survives (damage at 59) | 61 | nothing |
+| OFF | finished (K.O. flash started at 58) | 59 | nothing |
+| ON | finished (K.O. flash started at 58) | 59 | `00CC`, then the K.O. strobe |
+
+So OFF keeps the move's white. As the finishing blow it ends 2 frames before
+it would otherwise: the damage comes only at the move's end, so the K.O.
+flash does not cut it short in a way a player would see.
+
+**A win quote and the next fight** (`in_game.py quote`, from the same state,
+the opponents' vitality at 0): the win quote screen starts one shared flash,
+white for 3-4 frames with ON and hidden (type 2 in its place) with OFF; the
+next fight's "FIGHT!" starts type 2 in both.
+
+**Not observed yet:** Rogue's move with OFF, an ending's flash, the row with
+COMBO GAUGE shown, and the hit and menu flashes with ON compared on screen
+with `name_toggle_v4`.
 
 ## Conclusion
 
-The code supports the option as asked: the special moves' white screens are
-started from their own fighter files, so they can stay while the shared
-flashes go. `OPT-001` stays open until it is seen in the game.
+The option does what was asked: OFF removes the shared flashes seen so far and
+keeps the Shun Goku Satsu's white screen, because that is started from Gouki's
+own file. `OPT-001` stays open for the cases not observed yet.
 
 ## Uncertainty and Alternatives
 
@@ -253,17 +289,15 @@ flashes go. `OPT-001` stays open until it is seen in the game.
   were not seen running.
 - OFF also hides type 6's one-frame `FF00` flash and the K.O. flash, as the
   player's own patch does.
-- With OFF, a K.O. flash, type 2 or a shared start during the Shun Goku Satsu
-  would turn the rest of its white off (table above). Whether the game does
-  that is UNKNOWN. The K.O. case is likely when the move is the finishing
-  blow, since other finishing supers start type 20 while they run (above); the
-  in-game check must include it.
+- With OFF, a K.O. flash or a shared start during a held white turns the rest
+  of it off (table above). For the Shun Goku Satsu only the K.O. flash does,
+  2 frames before the end. Rogue's copy has the same timer code but was not
+  seen.
 - `MMPACK.PCA`'s packed form copies the word at `0x0604409C` to `0x060440A4`
   as it unpacks. A V-blank with OFF landing exactly between the two writes
   would leave `E000` there until the next load. Not seen; the window is a few
   bytes of unpacking. (Other packed copies go from one site to another, where
   the routine corrects them.)
-- Type 2's object could belong to a special move; OFF hides it.
 - The opening sequence is a different program, `XVSOPEN.PCA`, which does not
   use this engine, so neither the option nor the player's patches change it.
   Whether it has full-screen white flashes is UNKNOWN; the one flash recorded
@@ -279,4 +313,10 @@ flashes go. `OPT-001` stays open until it is seen in the game.
 # states: local/checkpoints/ + the table's path, each extracted with
 # tools.memory.mcs_extract into local/opt001/st/<name>
 ./invenv.sh python research/experiments/EXP-0075/scan.py local/opt001/st/*
+# in the game: play, then the move from a state of that play, then a win quote
+./invenv.sh python research/experiments/EXP-0075/play_check.py local/opt001/play2
+./invenv.sh python research/experiments/EXP-0075/in_game.py move local/opt001/r_m \
+  local/opt001/play2/play/states/f00007184.mcs
+./invenv.sh python research/experiments/EXP-0075/in_game.py quote local/opt001/r_q1 \
+  local/opt001/r_m/move.mcs 1
 ```

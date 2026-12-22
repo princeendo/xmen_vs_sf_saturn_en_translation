@@ -534,10 +534,10 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
   the source image, Mednafen homes and executables, and build inputs kept
   (`research_log.md`).
 - **2026-12-22** (`SESSION-0110`, `EXP-0075`): the WHITE FLASH option built
-  and checked offline (`OPT-001`, reference `flash_switch_v4`); not yet run
-  in an emulator.
-- **Next:** `OPT-001`'s in-game checks, once the user agrees to an emulator
-  run. No other task is open.
+  and checked offline, then played (`OPT-001`, reference `flash_switch_v4`):
+  OFF keeps the Shun Goku Satsu's white (D-064).
+- **Next:** `OPT-001`'s last in-game checks (Rogue's move, an ending, the row
+  with COMBO GAUGE). No other task is open.
 
 ## Milestones
 
@@ -3516,7 +3516,7 @@ as Akuma's Shun Goku Satsu.
 - **Status:** `IN_PROGRESS`
 - **Milestone:** After 0.1.0
 - **Dependencies:** LOC-010.
-- **Blockers:** The in-game checks need an emulator run, which needs the
+- **Blockers:** None. The checks left need an emulator run, which needs the
   user's agreement.
 - **Objective:** An Options row, WHITE FLASH, ON by default. OFF removes the
   full-screen flashes (hits, K.O., menu, win quotes, endings) and keeps the
@@ -3544,6 +3544,11 @@ as Akuma's Shun Goku Satsu.
   Night Warriors `EDITION-002`, Cyberbots `OPT-001`. Release 0.1.0 does not
   have the option. The opening sequence (`XVSOPEN.PCA`) is a
   separate program, outside it.
+- **Seen in the game 2026-12-22** (`EXP-0075`, D-064): the row and exit line,
+  the save and load, hits, the main menu and a win quote with OFF, and the
+  Shun Goku Satsu with OFF and ON, also as the finishing blow. **Left:**
+  Rogue's move, an ending's flash, the row with COMBO GAUGE shown, and the
+  remaining type 0 starts tied to their screens.
 
 ## Later Milestones (outline only)
 
