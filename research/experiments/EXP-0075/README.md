@@ -1,8 +1,7 @@
 # EXP-0075 (Options): The White Flashes, and a Row That Turns Them Off
 
 Task: OPT-001
-Status: IN_PROGRESS (built, checked offline and seen in the game 2026-12-22;
-some shared starts not tied to a screen yet)
+Status: DONE (built, checked offline and seen in the game 2026-12-22)
 Confidence: CONFIRMED for the Shun Goku Satsu and Rogue's copy keeping their
 white with OFF, the win quote's and Cammy's ending's flashes, the saved
 setting and what type 2 is (seen in the game);
@@ -268,7 +267,7 @@ flash does not cut it short in a way a player would see.
 
 **A win quote and the next fight** (`in_game.py quote`, from the same state,
 the opponents' vitality at 0): the win quote screen starts one shared flash,
-white for 3-4 frames with ON and hidden (type 2 in its place) with OFF; the
+white with ON and hidden (type 2 in its place) with OFF; the
 next fight's "FIGHT!" starts type 2 in both.
 
 **Rogue's copy** (`in_game.py rogue`): Rogue, brought in from the CPU team
@@ -296,23 +295,59 @@ twelve rows, WHITE FLASH on line 25 and COMBO GAUGE on line 27, no exit line
 `0x0601E359` to 1 (`FULL`), WHITE FLASH `0x0601E371` to 1 (`OFF`), NAMES
 `0x0601E370` to 1.
 
-**Shared starts in three arcade runs** (one ON, two OFF): only one after each
-won fight (the win quote), and type 2 at each "FIGHT!". The main menu has the
-other two seen.
+**All six shared starts** (`in_game.py lose`: an execution log on each call,
+with ON and with OFF; the PCs are the `trapa #62` before
+the address word):
+
+| Call | Screen | Flash |
+| --- | --- | --- |
+| `0x060530A6` | win quote (won or lost fight) | once, as it opens |
+| `0x06053868` | continue screen | once, as it opens |
+| `0x060539CE` | continue screen | at every count, 101 frames apart |
+| `0x06053AE2` | continue screen, START pressed | once |
+| `0x0605D8AA`, `0x0605D8E0` | title logo, as it appears | two, 6 frames apart |
+
+With ON each shows white; with OFF none does. (What was called the main
+menu's flash above is the title logo's, just before the menu.) Three arcade
+runs, two of them to an ending, started no other. Type 2 starts at each
+"FIGHT!".
 
 **Failed tries:** writing another slot to `0x060F511A` as an ending begins
 crashes the game (the wrong character's file is loaded), so those runs say
 nothing about flashes.
 
-**Not observed yet:** the screens of the shared starts not seen above, and the
-hit and menu flashes with ON compared on screen with `name_toggle_v4`.
+**ON against `name_toggle_v4`** (`in_game.py compare`): one state played on
+each build, the older one with its own disc and its own code written over the
+471 bytes of `MMPACK.PCA` that differ. For every frame the flash's type,
+colour and enable were read. Flashes, as type and frames lit (white unless
+given), the same in both builds and in the same order:
+
+| Scene | Flashes in each build | Start, older minus new |
+| --- | --- | --- |
+| Shun Goku Satsu as the finishing blow | 0: 58; then 20: 1 (`00CC`) and six of 2 (the K.O.) | 0 |
+| 500 frames of the user's fight | 4: five of 1 (hits) | 1 |
+| Title logo | 0: 4, 4 | 4 |
+| Win quote, then "FIGHT!" | 0: 2; 2: 3, 2, 2, 2 | 2 |
+| Win quote after a loss, continue screen | 0: 2, then nine of 4 | -2 |
+| Cammy's ending | 0: eight of 4 | 1 |
+
+The start moves by up to 4 frames, by one amount for a whole scene. Two runs
+of one build also differ, by 0-1 frame at the title, so the pictures cannot be
+compared frame by frame. At the title the 4 repeats (3-5 over nine pairs of
+runs); its cause is UNKNOWN. There, moved into step, 64 of 85 pictures are
+byte for byte the same, the flash's among them. Of the other 21, 19 are in the
+scene's opening, before the flash (most are the same pictures shown a frame
+earlier or later), and two differ in 0.8% of their pixels.
+
+**Not observed:** types 6, 8 and 10 (hits) in the game, only by running their
+code; Rogue's copy on `name_toggle_v4`.
 
 ## Conclusion
 
-The option does what was asked: OFF removes the shared flashes seen so far and
+The option does what was asked: OFF removes every shared flash and
 keeps the white screens of the Shun Goku Satsu and of Rogue's copy, because
-those are started from the fighters' own files. `OPT-001` stays open for the
-points not observed yet.
+those are started from the fighters' own files. With ON, each scene
+compared has the same flashes as `name_toggle_v4`.
 
 ## Uncertainty and Alternatives
 
@@ -373,4 +408,17 @@ P=local/opt001/play2
   keys:s wait:180 keys:s wait:180 shot:flag keys:dddddddddd wait:30 peek:0601E335:1 \
   keys:d wait:30 keys:r wait:30 shot:gauge peek:0601E359:1 keys:u wait:30 keys:r wait:30 \
   shot:flash peek:0601E370:2 keys:u wait:30 keys:r wait:30 peek:0601E370:2
+# the shared starts: a lost fight, START on the continue screen, the title (0 = ON, 1 = OFF)
+G=research/experiments/EXP-0075/in_game.py
+./invenv.sh python $G lose local/opt001/r_l0 local/opt001/r_m/move.mcs 0
+./invenv.sh python $G lose local/opt001/r_c0 local/opt001/r_m/move.mcs 0 900
+./invenv.sh python $G lose local/opt001/r_u2 $P/reload/states/f00007141.mcs 0 0
+# ON against the older build
+./invenv.sh python -m tools.disc.regression --keep --only name_toggle_v4
+./invenv.sh python $G compare local/opt001/d_finish local/opt001/r_m/move.mcs finish 0 300
+./invenv.sh python $G compare local/opt001/d_play $P/play/states/f00007184.mcs watch 0 500
+./invenv.sh python $G compare local/opt001/d_title local/opt001/r_u2/press.mcs watch 50 140
+./invenv.sh python $G compare local/opt001/d_end local/opt001/r_end/ending.mcs watch 2320 2430
+./invenv.sh python $G compare local/opt001/d_win local/opt001/r_m/move.mcs win 0 1650
+./invenv.sh python $G compare local/opt001/d_lose local/opt001/r_m/move.mcs lose 0 1560
 ```

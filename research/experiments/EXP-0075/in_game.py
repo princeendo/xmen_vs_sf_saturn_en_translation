@@ -6,6 +6,9 @@ Run from the repository root (each opens one silent Mednafen window):
     ./invenv.sh python research/experiments/EXP-0075/in_game.py quote OUT MOVE 0|1
     ./invenv.sh python research/experiments/EXP-0075/in_game.py rogue OUT STATE
     ./invenv.sh python research/experiments/EXP-0075/in_game.py ending OUT CAMMY
+    ./invenv.sh python research/experiments/EXP-0075/in_game.py lose OUT STATE 0|1 [N]
+    ./invenv.sh python research/experiments/EXP-0075/in_game.py compare OUT STATE \
+        SCENE A B
 
 STATE is a save of a fight on the `flash_switch_v4` image with Gouki in
 control (``play_check.py`` keeps them). ``move`` puts the opponent beside him
@@ -21,8 +24,22 @@ that Rogue comes in, then writes the state words that start Rogue's copy of
 the move and, near its end, those of a held opponent (copied from Gouki's own
 move), so the game's code deals the damage. ``ending`` wins every fight from
 CAMMY, a state of Cammy's first fight as the first pick, and replays her
-ending OFF and ON: only her ending has a flash. Frames count from the move's start
-(``move``, ``rogue``, ``ending``) or from the load (``quote``). OUT is an ignored path.
+ending OFF and ON: only her ending has a flash. ``lose`` loses STATE's fight
+and lets the continue screen run out, and logs which of the six shared type 0
+starts in ``MMPACK.PCA`` runs when (``SHARED``). With N it presses Start
+from frame N, every 120 until a start is logged (0: at once, with no fight to
+lose, for a state of the title screen), and keeps the state after each press
+as ``OUT/press.mcs``.
+
+``compare`` plays STATE to frame B twice, with this build set to ON and with
+`name_toggle_v4`'s disc and code (written over this build's in RAM), and
+compares every flash after frame A: type, colour and frames lit. Pictures are
+not compared: a loaded state does not replay to the same frame, even with one
+build. SCENE is ``win`` or ``lose`` (that side's vitality held at 0 until frame
+900), ``finish`` (the opponent's set low once) or ``watch``.
+
+Frames count from the move's start (``move``, ``rogue``, ``ending``) or from
+the load (the rest). OUT is an ignored path.
 """
 
 from __future__ import annotations
@@ -37,12 +54,14 @@ import time
 from pathlib import Path
 
 sys.path.insert(0, str(Path.cwd()))
+from tools.disc.prs import decompress_entries, split_header
 from tools.mednafen.agent import Agent, AgentError
 from tools.mednafen.home import QUIET_HOME, apply_settings
 from tools.mednafen.hotkeys import activate, frontmost_pid, osascript
 from tools.mednafen.replay_state import BINARY
 
 IMAGE = Path("build/regression/flash_switch_v4")
+OLD_IMAGE = Path("build/regression/name_toggle_v4")
 SETTING, LEVEL = 0x0601E371, 0x060F4214
 TYPE, ENABLE, COLOUR = 0x060F5412, 0x060F53FC, 0x060F5408
 MY_X, THEIR_X, VITALITY = 0x060F400E, 0x060F440E, (0x060F4610, 0x060F4E10)
@@ -64,11 +83,19 @@ HELD = {
 }
 ENDING, CAMMY = 0x060F511A, 0x11  # the ending's slot, set as it begins
 BEFORE_FLASH = 2310  # frames of her ending before the first flash (2347)
-KEYS = {"x": ("s", 22), "right": ("l", 15), "a": ("k", 14), "z": ("o", 18)}
+# The calls (`trapa #62`) of the six shared type 0 starts in `MMPACK.PCA`.
+SHARED = (0x060530A6, 0x06053868, 0x060539CE, 0x06053AE2, 0x0605D8AA, 0x0605D8E0)
+KEYS = {
+    "x": ("s", 22),
+    "right": ("l", 15),
+    "a": ("k", 14),
+    "z": ("o", 18),
+    "start": ("n", 17),
+}
 INPUT = ("x", "x", "right", "a", "z")
 
 
-def start(out: Path) -> tuple[subprocess.Popen[bytes], Agent]:
+def start(out: Path, image: Path = IMAGE) -> tuple[subprocess.Popen[bytes], Agent]:
     home, directory = out / "home", (out / "agent").resolve()
     (home / "sav").mkdir(parents=True)
     directory.mkdir()
@@ -85,7 +112,7 @@ def start(out: Path) -> tuple[subprocess.Popen[bytes], Agent]:
     }
     with (out / "mednafen.log").open("wb") as log:
         game = subprocess.Popen(
-            [str(BINARY), str(next(IMAGE.rglob("*.cue")))],
+            [str(BINARY), str(next(image.rglob("*.cue")))],
             env=env,
             stdout=log,
             stderr=log,
@@ -293,6 +320,104 @@ def ending(out: Path, state: Path) -> None:
         game.wait(20)
 
 
+def lose(out: Path, state: Path, setting: int, press: int = -1) -> None:
+    game, agent = start(out)
+    try:
+        agent.bpmode("log")
+        agent.breakpoints("pc", [f"{pc:08X}" for pc in SHARED])
+        load(agent, state, setting)
+        base = int(agent.status()["frame"])
+        seen, waiting = 0, press >= 0
+        for done in range(6, 2701 if press < 0 else press + 1201, 6):
+            if waiting and done > press and (done - press) % 120 == 6:
+                previous = frontmost_pid()
+                activate(game.pid)
+                time.sleep(0.3)
+                agent.run()
+                osascript(
+                    'tell application "System Events"\nkey down "n"\n'
+                    'delay 0.1\nkey up "n"\nend tell'
+                )
+                kept = (out / "press.mcs").resolve()
+                kept.unlink(missing_ok=True)
+                agent.savestate(kept)
+                agent.pause()
+                with contextlib.suppress(RuntimeError):
+                    activate(previous)
+            if done < 900 and press != 0:  # until the fight is lost
+                for block in (PLAYER, PLAYER + 0x800):
+                    agent.bus_write(block + HP, b"\0\0")
+            step(agent, 6)
+            hits = re.findall(r"frame=(\d+) .*? PC=(\w+)", "\n".join(agent.events()))
+            for frame, pc in hits[seen:]:
+                shown = word(agent, COLOUR) if word(agent, ENABLE) else None
+                colour = "off" if shown is None else f"{shown:04X}"
+                print(f"{int(frame) - base}: {pc}, {colour} at {done}", flush=True)
+            if len(hits) > seen or done % 60 == 0:
+                agent.screenshot(out / f"f{done:05d}.png")
+            waiting = waiting and (done <= press or len(hits) == seen)
+            seen = len(hits)
+    finally:
+        game.terminate()
+        game.wait(20)
+
+
+def segments(image: Path) -> dict[int, bytes]:
+    """The build's ``MMPACK.PCA``, decoded: {RAM address: bytes}."""
+    raw = next((image / "files").rglob("MMPACK.PCA")).read_bytes()
+    _, entries = split_header(raw)
+    _, data, _ = decompress_entries(raw)
+    found, at = {}, 0
+    for address, size in entries:
+        found[address] = data[at : at + size]
+        at += size
+    return found
+
+
+def compare(out: Path, state: Path, scene: str, first: int, last: int) -> None:
+    new, old = segments(IMAGE), segments(OLD_IMAGE)
+    lit: dict[str, list[list[int]]] = {}
+    for name, image in (("new", IMAGE), ("old", OLD_IMAGE)):
+        (out / name).mkdir()
+        game, agent = start(out / name, image)
+        try:
+            load(agent, state, 0)
+            step(agent, 2)  # this build puts back any word OFF had changed
+            if name == "old":
+                for address, data in old.items():
+                    for at, now in enumerate(data):  # the old last block is shorter
+                        if now != new[address][at]:
+                            agent.bus_write(address + at, bytes([now]))
+            if scene == "finish":
+                agent.bus_write(VITALITY[0], b"\0\x1f")
+            side = {"win": VITALITY, "lose": (PLAYER + HP, PLAYER + 0x800 + HP)}
+            for _ in range(first // 10):
+                step(agent, 10)
+            runs: list[list[int]] = []  # start, type, colour, frames lit
+            on = False
+            for frame in range(first + 1, last + 1):
+                if frame < 900:
+                    for address in side.get(scene, ()):
+                        agent.bus_write(address, b"\0\0")
+                step(agent, 1)
+                was_on, on = on, bool(word(agent, ENABLE))
+                if on:
+                    shown = [word(agent, TYPE), word(agent, COLOUR)]
+                    if not was_on or runs[-1][1:3] != shown:
+                        runs.append([frame, *shown, 0])
+                    runs[-1][3] += 1
+            lit[name] = runs
+            print(name, [f"{f}: {t} {c:04X} x{n}" for f, t, c, n in runs], flush=True)
+        finally:
+            game.terminate()
+            game.wait(20)
+    same = [r[1:] for r in lit["new"]] == [r[1:] for r in lit["old"]]
+    print("same flashes:", same)
+    if same:
+        pairs = zip(lit["new"], lit["old"], strict=True)
+        print("start offsets:", sorted({b[0] - a[0] for a, b in pairs}))
+
+
 if __name__ == "__main__":
     OUT = Path(sys.argv[2])
     OUT.mkdir(parents=True, exist_ok=False)
@@ -302,5 +427,9 @@ if __name__ == "__main__":
         rogue(OUT, Path(sys.argv[3]))
     elif sys.argv[1] == "ending":
         ending(OUT, Path(sys.argv[3]))
+    elif sys.argv[1] == "compare":
+        compare(OUT, Path(sys.argv[3]), sys.argv[4], int(sys.argv[5]), int(sys.argv[6]))
+    elif sys.argv[1] == "lose":
+        lose(OUT, Path(sys.argv[3]), *map(int, sys.argv[4:]))
     else:
         quote(OUT, Path(sys.argv[3]), int(sys.argv[4]))

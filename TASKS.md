@@ -13,7 +13,7 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
 - **2026-10-27: repository set up** (`SESSION-0001`). Phase A is done: the
   Python project, rules, ignore list, and the identity of the Saturn source
   image (`ENV-006`, `references/saturn_jp/README.md`).
-- Reverse-engineering experiments in progress: `EXP-0075` (`OPT-001`).
+- Reverse-engineering experiments in progress: none.
 - **2026-10-27: policy confirmed** (`DOC-002`, `docs/localization_policy.md`):
   official arcade English, opt-in grammar fixes, recorded new translations
   for gaps, two name variants, all special surfaces in
@@ -535,9 +535,9 @@ repeats an MSHvSF task, the note names the MSHvSF task for its method only.
   (`research_log.md`).
 - **2026-12-22** (`SESSION-0110`, `EXP-0075`): the WHITE FLASH option built
   and checked offline, then played (`OPT-001`, reference `flash_switch_v4`):
-  OFF keeps the Shun Goku Satsu's white and Rogue's (D-064).
-- **Next:** `OPT-001`'s last two points (the shared starts not seen, and ON
-  against `name_toggle_v4` on screen). No other task is open.
+  OFF keeps the Shun Goku Satsu's white and Rogue's (D-064). `OPT-001` is
+  done; no release has the option yet.
+- **Next:** no task is open.
 
 ## Milestones
 
@@ -3513,18 +3513,17 @@ as Akuma's Shun Goku Satsu.
 
 ### OPT-001 - A WHITE FLASH option
 
-- **Status:** `IN_PROGRESS`
+- **Status:** `DONE` (2026-12-22, `EXP-0075`, D-064)
 - **Milestone:** After 0.1.0
 - **Dependencies:** LOC-010.
-- **Blockers:** None. The checks left need an emulator run, which needs the
-  user's agreement.
+- **Blockers:** None.
 - **Objective:** An Options row, WHITE FLASH, ON by default. OFF removes the
   full-screen flashes (hits, K.O., menu, win quotes, endings) and keeps the
   white screens that special moves hold themselves. ON is the game as it was.
 - **Acceptance criteria:**
   - **Engine:** every flash type, its starters and callers found in the code
     (listed in `EXP-0075`), and each caller tied to a screen or a move, type
-    2's included (open).
+    2's included.
   - **Setting:** a byte in the saved settings with no other user, confirmed by
     a write log over a session; saved by BACK UP: SAVE and loaded again; 0,
     what existing saves hold, means ON.
@@ -3547,9 +3546,9 @@ as Akuma's Shun Goku Satsu.
 - **Seen in the game 2026-12-22** (`EXP-0075`, D-064): the row and exit line,
   also with COMBO GAUGE shown; the save and load; hits, the K.O., the main
   menu, a win quote and Cammy's ending with OFF; the Shun Goku Satsu and
-  Rogue's copy with OFF and ON, also as the finishing blow. **Left:** the
-  shared type 0 starts not tied to a screen, and an on-screen comparison of ON
-  with `name_toggle_v4` (so far compared by running the code).
+  Rogue's copy with OFF and ON, also as the finishing blow; all six
+  shared starts tied to the title, win quote and continue screens; and with ON
+  the same flashes as `name_toggle_v4` in six scenes.
 
 ## Later Milestones (outline only)
 

@@ -1363,6 +1363,11 @@ Reproduce: `research/experiments/EXP-0074/README.md`.
 - **Rogue's copy** (`MC03.SHP`, decoded `0xBD72`), started by writing her
   state: the same frames with OFF and ON as Gouki's, also as the finishing
   blow.
+- **The six shared starts in `MMPACK.PCA`** are the title logo (two), the win
+  quote, and the continue screen (opening, each count, START pressed): white
+  with ON, nothing with OFF.
+- **ON is the game as it was:** in six scenes the flashes have the same types,
+  colours, order and lengths as in `name_toggle_v4`.
 - **Endings:** the only flash is in Cammy's (slot 17), 8 starts 6 frames
   apart; white with ON, nothing with OFF.
 

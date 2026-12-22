@@ -3599,3 +3599,17 @@ Asked whether to run those three in the emulator, the user answered
 - No build script changed, so no regression was run.
 - `OPT-001` stays `IN_PROGRESS` for the shared starts not tied to a screen and
   ON compared on screen with `name_toggle_v4`.
+
+Asked whether to run the last two checks (the shared starts not seen, ON
+against the older build), the user answered (verbatim): "Yes, run them".
+
+- `./invenv.sh python -m tools.disc.regression --keep --only name_toggle_v4`:
+  match.
+- **Shared starts** (`in_game.py lose`, ON and OFF): all six tied to screens
+  (title logo, win quote, continue screen); white with ON only.
+- **ON against `name_toggle_v4`** (`in_game.py compare`, six scenes): the same
+  flashes, by type, colour, order and frames lit.
+- **Failed tries:** the first comparison crashed the older side (the decoded
+  `MMPACK.PCA` was placed as one block, not by its header's three entries).
+  Comparing pictures frame by frame says nothing: two runs of one build differ
+  too, so flashes are compared instead.
